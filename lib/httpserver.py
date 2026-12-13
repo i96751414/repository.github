@@ -105,9 +105,10 @@ class HTTPRequestHandler(BaseHTTPRequestHandler, object):
         if length:
             self.send_header("Content-Length", length)
             chunked = False
+        elif chunked:
+            self.send_header("Transfer-Encoding", "chunked")
         else:
-            if chunked:
-                self.send_header("Transfer-Encoding", "chunked")
+            # Without a length or chunked encoding, the body ends when the connection closes
             self.send_header("Connection", "close")
 
         self.end_headers()
