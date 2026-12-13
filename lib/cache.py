@@ -1,5 +1,4 @@
 import time
-from operator import attrgetter
 from threading import Lock
 
 
@@ -63,7 +62,7 @@ def _make_key(args, kwargs, typed, kwd_mark=(_HashedTuple,), fast_types=(int, st
 
 
 class LoadingCache(object):
-    __slots__ = ["_func", "_store", "_ttl", "_max_size", "_typed", "_lru", "_get_modifier", "_lock"]
+    __slots__ = ["_func", "_store", "_ttl", "_max_size", "_typed", "_lru", "_lock"]
 
     def __init__(self, func, ttl_seconds=60 * 60, max_size=128, typed=False, lru=False):
         self._func = func
@@ -72,7 +71,6 @@ class LoadingCache(object):
         self._max_size = max_size
         self._typed = typed
         self._lru = lru
-        self._get_modifier = attrgetter("modified")
         self._lock = Lock()
 
     def get(self, *args, **kwargs):
@@ -82,7 +80,7 @@ class LoadingCache(object):
             if cache_entry is None:
                 # Check cache size first and clean if necessary
                 if len(self._store) >= self._max_size:
-                    min_key = min(self._store, key=self._get_modifier)
+                    min_key = min(self._store, key=lambda k: self._store[k].modified)
                     del self._store[min_key]
                 result = self._func(*args, **kwargs)
                 self._store[key] = _CacheValue(result)

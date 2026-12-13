@@ -55,8 +55,6 @@ def test_entries_expire_after_ttl(clock):
     assert cache.get("a") == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason="Known bug: eviction calls min() over the store keys instead of its values")
 def test_evicts_oldest_entry_when_full(clock):
     loader = Loader()
     cache = LoadingCache(loader, max_size=2)
@@ -71,8 +69,6 @@ def test_evicts_oldest_entry_when_full(clock):
     assert len(loader.calls) == 4
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason="Known bug: eviction calls min() over the store keys instead of its values")
 def test_lru_refreshes_entries_on_access(clock):
     loader = Loader()
     cache = LoadingCache(loader, max_size=2, lru=True)
