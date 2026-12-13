@@ -4,6 +4,10 @@ __pycache__/
 *$py.class
 
 .idea
-*.mo
 .venv/
 .pytest_cache/
+*.mo
+
+# Personal Claude Code settings
+.claude/settings.local.json
+CLAUDE.local.md
