@@ -242,7 +242,7 @@ class Repository(object):
             asset_path = self._format(addon.asset_prefix, **formats) + asset
 
         if asset_path.startswith(self.RELEASE_ASSET_PREFIX):
-            release_tag, asset_name = asset_path[len(self.RELEASE_ASSET_PREFIX):].rsplit("/", maxsplit=1)
+            release_tag, asset_name = asset_path[len(self.RELEASE_ASSET_PREFIX):].rsplit("/", 1)
             release = repo.get_release_by_tag(release_tag)
             for release_asset in release.assets:
                 if release_asset.name == asset_name:
