@@ -5,3 +5,5 @@ __pycache__/
 
 .idea
 *.mo
+.venv/
+.pytest_cache/

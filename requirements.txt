@@ -1,1 +1,3 @@
 Kodistubs
+flake8
+pytest

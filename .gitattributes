@@ -4,3 +4,4 @@
 requirements.txt export-ignore
 setup.cfg export-ignore
 standalone.py export-ignore
+tests export-ignore

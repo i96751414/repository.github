@@ -1,5 +1,5 @@
-from lib.httpserver import HTTPRequestHandler, add_get_route
-from lib.repository import Repository, NotFoundException
+from lib.httpserver import HTTPRequestHandler, add_get_route  # noqa: F401 (used in type comments)
+from lib.repository import Repository, NotFoundException  # noqa: F401 (used in type comments)
 
 
 def add_repository_routes(repository):
