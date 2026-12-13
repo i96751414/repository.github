@@ -85,6 +85,8 @@ class FakeGitHub(object):
             def get_contents(self, path, ref=None):
                 self.state.calls.append(("contents", path, ref, self.token))
                 content = self.state.contents.get(path)
+                if isinstance(content, Exception):
+                    raise content
                 return FakeResponse(content or b"", 200 if content is not None else 404)
 
             def __eq__(self, other):
@@ -330,6 +332,19 @@ def test_addons_xml_keeps_entry_order_and_skips_broken_addons(github, make_repos
     assert xml.startswith(b"<addons>") or xml.startswith(b"<?xml")
     assert ids_in(xml) == ["z", "a"]
     assert repository.get_addons_xml_md5() == hashlib.md5(xml).hexdigest().encode("utf-8")
+
+
+def test_addons_xml_skips_addons_that_fail_to_load(github, make_repository):
+    github.repo("user", "a").contents["addon.xml"] = addon_xml("a")
+    github.repo("user", "api-error").contents["addon.xml"] = GitHubApiError("HTTP 404")
+    github.repo("user", "b").contents["addon.xml"] = addon_xml("b")
+    repository = make_repository([
+        {"id": "a", "username": "user", "branch": "main"},
+        {"id": "api-error", "username": "user", "branch": "main"},
+        {"id": "http-error", "username": "user", "branch": "main"},  # no addon.xml: HTTP 404 response
+        {"id": "b", "username": "user", "branch": "main"},
+    ])
+    assert ids_in(repository.get_addons_xml()) == ["a", "b"]
 
 
 def test_addons_xml_is_cached_until_cleared(github, make_repository):

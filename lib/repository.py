@@ -178,12 +178,11 @@ class Repository(object):
         self._refs_tags_cache.clear()
 
     def _get_addon_xml(self, addon):
-        with self._get_asset(addon, "addon.xml") as r:
-            r.raise_for_status()
-            addon_xml = r.content
-
+        # A broken entry must not take the whole addons.xml down with it
         try:
-            return ElementTree.fromstring(addon_xml)
+            with self._get_asset(addon, "addon.xml") as r:
+                r.raise_for_status()
+                return ElementTree.fromstring(r.content)
         except Exception as e:
             logging.error("Failed getting '%s' addon XML: %s", addon.id, e, exc_info=True)
             return None
