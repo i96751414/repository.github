@@ -23,6 +23,7 @@
 - Fix cache eviction when the cache is full
 - Skip add-ons whose addon.xml fails to load instead of failing addons.xml
 - Fix release assets on Python 2
+- Fix deleting entries
         </news>
         <assets>
             <icon>icon.png</icon>

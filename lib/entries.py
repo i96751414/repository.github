@@ -87,10 +87,11 @@ def delete_entries():
     if entries.length() == 0:
         notification(translate(30010))
     else:
-        selected = xbmcgui.Dialog().multiselect(translate(30003), entries.ids)
+        ids = entries.ids
+        selected = xbmcgui.Dialog().multiselect(translate(30003), ids)
         if selected:
             for index in selected:
-                entries.remove(index)
+                entries.remove(ids[index])
             entries.save()
             update_repository()
             notification(translate(30011))
