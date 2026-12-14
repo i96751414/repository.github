@@ -129,25 +129,28 @@ class Repository(object):
         self._refs_tags_cache = LoadingCache(self._get_refs_tags, cache_ttl)
         self.update()
 
-    def update(self, clear=False):
-        logging.debug("Updating repository (clear=%s)", clear)
-        if clear:
-            self._addons.clear()
-        for u in self.urls:
-            self._load_url(u)
-        for f in self.files:
-            self._load_file(f)
+    def update(self):
+        logging.debug("Updating repository")
+        addons = OrderedDict()
+        for load, sources in ((self._load_url, self.urls), (self._load_file, self.files)):
+            for source in sources:
+                for addon in self._parse_addons(load(source)):
+                    addons[addon.id] = addon
+        # Swapped in one go, so concurrent requests never see a partially loaded repository
+        self._addons = addons
 
-    def _load_file(self, path):
+    @staticmethod
+    def _load_file(path):
         with open(path) as f:
-            self._load_data(json.load(f))
+            return json.load(f)
 
-    def _load_url(self, url):
+    @staticmethod
+    def _load_url(url):
         with request(url) as r:
             r.raise_for_status()
-            self._load_data(r.json())
+            return r.json()
 
-    def _load_data(self, data):
+    def _parse_addons(self, data):
         validate_schema(data)
         platform_name = self._platform.name()
         for addon_data in data:
@@ -159,7 +162,7 @@ class Repository(object):
                 logging.debug("Skipping addon %s as it does not support platform %s", addon_id, platform_name)
                 continue
 
-            self._addons[addon_id] = Addon(
+            yield Addon(
                 id=addon_id,
                 username=addon_data["username"],
                 branch=addon_data.get("branch"),
@@ -188,15 +191,15 @@ class Repository(object):
             return None
 
     def _get_addons_xml(self):
-        root = ElementTree.Element("addons")
-        num_threads = min(self._max_threads, len(self._addons))
+        addons = self._addons.values()
+        num_threads = min(self._max_threads, len(addons))
         if num_threads <= 1:
-            results = map(self._get_addon_xml, self._addons.values())
+            results = [self._get_addon_xml(addon) for addon in addons]
         else:
             with ThreadPoolExecutor(num_threads) as pool:
-                futures = [pool.submit(self._get_addon_xml, addon) for addon in self._addons.values()]
-                results = map(lambda f: f.result(), futures)
+                results = list(pool.map(self._get_addon_xml, addons))
 
+        root = ElementTree.Element("addons")
         for result in results:
             if result is not None:
                 root.append(result)

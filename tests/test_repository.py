@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -39,6 +40,7 @@ class FakeGitHubRepo(object):
         self.default_branch = None
         self.releases = {}
         self.contents = {}
+        self.delay = 0
         self.calls = []
 
 
@@ -84,6 +86,7 @@ class FakeGitHub(object):
 
             def get_contents(self, path, ref=None):
                 self.state.calls.append(("contents", path, ref, self.token))
+                time.sleep(self.state.delay)
                 content = self.state.contents.get(path)
                 if isinstance(content, Exception):
                     raise content
@@ -155,13 +158,18 @@ def test_update_reloads_entries(github, make_repository):
     make_repository.path.write_text(json.dumps([{"id": "b", "username": "user"}]))
 
     repository.update()
-    repository.get_asset("a", "addon.xml")
-    repository.get_asset("b", "addon.xml")
-
-    repository.update(clear=True)
     with pytest.raises(AddonNotFound):
         repository.get_asset("a", "addon.xml")
     repository.get_asset("b", "addon.xml")
+
+
+def test_failed_update_keeps_previous_entries(github, make_repository):
+    repository = make_repository([{"id": "a", "username": "user"}])
+    make_repository.path.write_text(json.dumps([{"id": "b"}]))
+
+    with pytest.raises(InvalidSchemaError):
+        repository.update()
+    repository.get_asset("a", "addon.xml")
 
 
 def test_unknown_addon(github, make_repository):
@@ -332,6 +340,15 @@ def test_addons_xml_keeps_entry_order_and_skips_broken_addons(github, make_repos
     assert xml.startswith(b"<addons>") or xml.startswith(b"<?xml")
     assert ids_in(xml) == ["z", "a"]
     assert repository.get_addons_xml_md5() == hashlib.md5(xml).hexdigest().encode("utf-8")
+
+
+def test_addons_xml_keeps_entry_order_when_fetched_concurrently(github, make_repository):
+    ids = ["first", "second", "third", "fourth"]
+    for addon_id in ids:
+        github.repo("user", addon_id).contents["addon.xml"] = addon_xml(addon_id)
+    github.repo("user", "first").delay = 0.2  # finishes last
+    repository = make_repository([{"id": i, "username": "user", "branch": "main"} for i in ids], max_threads=4)
+    assert ids_in(repository.get_addons_xml()) == ids
 
 
 def test_addons_xml_skips_addons_that_fail_to_load(github, make_repository):

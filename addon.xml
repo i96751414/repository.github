@@ -24,6 +24,7 @@
 - Skip add-ons whose addon.xml fails to load instead of failing addons.xml
 - Fix release assets on Python 2
 - Fix deleting entries
+- Apply deleted and cleared entries without restarting Kodi
         </news>
         <assets>
             <icon>icon.png</icon>
