@@ -2,8 +2,13 @@ import logging
 import os
 import platform
 import sys
+import sysconfig
 
 from .definitions import Arch, System, Platform
+
+# sysconfig.get_platform() on Windows is the Python build's target, i.e. the architecture of Kodi's
+# process, while platform.machine() is the CPU's (e.g. AMD64 for 32-bit Kodi on 64-bit Windows)
+WINDOWS_BUILD_ARCHS = {"win32": Arch.x86, "win-amd64": Arch.x64, "win-arm64": Arch.arm64, "win-arm32": Arch.arm}
 
 
 def get_platform():
@@ -27,10 +32,9 @@ def get_platform():
         elif "arm" in machine:
             arch = Arch.arm64 if is_arch64 else Arch.arm
     elif system == System.windows:
-        if machine.endswith("64"):
-            arch = Arch.x64
+        arch = WINDOWS_BUILD_ARCHS.get(sysconfig.get_platform(), arch)
     elif system == System.darwin:
-        arch = Arch.x64
+        arch = Arch.arm64 if "arm" in machine else Arch.x64
 
     if system not in System.values() or arch not in Arch.values():
         logging.warning("Unknown system (%s) and/or arch (%s) values", system, arch)

@@ -84,10 +84,12 @@ def get_platform():
         raise PlatformError("Unknown platform: {}".format(platform_name))
 
     if cpu_family == "ARM":
-        if system == System.android:
-            arch = Arch.arm64 if bitness == 64 else Arch.arm
+        if bitness == 64:
+            arch = Arch.arm64
+        elif system == System.android:
+            arch = Arch.arm
         elif system == System.linux:
-            arch = Arch.arm64 if bitness == 64 else Arch.armv7
+            arch = Arch.armv7
         else:
             raise PlatformError("Unknown arch {} for platform: {}".format(cpu_family, system))
     elif cpu_family == "x86":

@@ -34,6 +34,7 @@
 - Keep Kodi's add-on list when GitHub fails temporarily instead of hiding the failed add-ons
 - Cache release metadata to reduce GitHub API calls for release assets
 - Notify when the repository server can't start on the configured port
+- Detect ARM64 on macOS, iOS and Windows instead of reporting x64
         </news>
         <assets>
             <icon>icon.png</icon>
