@@ -19,7 +19,7 @@ LINUX_PLATFORMS = ("Linux", "webOS")
 ANDROID_PLATFORMS = ("Android",)
 WINDOWS_PLATFORMS = ("Windows NT", "unknown Win32 platform")
 SUPPORTED_PLATFORMS = DARWIN_PLATFORMS + ANDROID_PLATFORMS + LINUX_PLATFORMS + WINDOWS_PLATFORMS + (
-    "FreeBSD", "unknown platform")
+    "FreeBSD", "WebAssembly", "unknown platform")
 
 SUPPORTED_CPUS = ["ARM (Thumb)", "ARM", "LoongArch", "MIPS", "x86", "s390", "PowerPC", "RISC-V", "unknown CPU family"]
 
@@ -40,9 +40,9 @@ def get_kodi_log_path():
 
 def get_kodi_platform_from_log():
     # GetBuildTargetPlatformName, GetBuildTargetCpuFamily and GetXbmcBitness from 2nd log line
-    # (tree/master -> blob/6d5b46ba127eacd706610a91a32167abfbf8ac8e)
+    # (tree/master -> blob/a9d30c11aea0f4e4bc833bb3605f972c2b25a248)
     # https://github.com/xbmc/xbmc/tree/master/xbmc/utils/SystemInfo.cpp
-    # https://github.com/xbmc/xbmc/tree/master/xbmc/application/Application.cpp#L3673
+    # https://github.com/xbmc/xbmc/tree/master/xbmc/application/Application.cpp#L2791
     new_log_path, old_log_path = get_kodi_log_path()
     with open(old_log_path if os.path.exists(old_log_path) else new_log_path, encoding="utf-8") as f:
         # Ignore first line

@@ -33,6 +33,7 @@ def test_kodi_platform(kodi_platform, monkeypatch, raw, expected):
 @pytest.mark.parametrize("raw", [
     "unknown",
     "FreeBSD x86 64-bit",
+    "WebAssembly unknown CPU family 32-bit",
     "Linux MIPS 32-bit",
     "Windows NT ARM 64-bit",
 ])
