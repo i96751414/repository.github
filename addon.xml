@@ -30,6 +30,7 @@
 - Reject entries with an invalid tag_pattern when importing them
 - Keep serving the other entries when an entries file fails to load
 - Answer 404 instead of 500 for files missing from GitHub
+- Resolve add-on versions in parallel and stop slow requests from blocking unrelated ones
         </news>
         <assets>
             <icon>icon.png</icon>

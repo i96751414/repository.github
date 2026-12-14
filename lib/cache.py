@@ -1,5 +1,5 @@
 import time
-from threading import Lock
+from threading import Event, Lock
 
 
 class _CacheValue(object):
@@ -22,6 +22,27 @@ class _CacheValue(object):
 
     def update(self):
         self._modified = time.time()
+
+
+class _PendingLoad(object):
+    """A load in progress, whose outcome is shared with the threads waiting for it"""
+    __slots__ = ["_done", "_value", "_error"]
+
+    def __init__(self):
+        self._done = Event()
+        self._value = None
+        self._error = None
+
+    def set(self, value=None, error=None):
+        self._value = value
+        self._error = error
+        self._done.set()
+
+    def get(self):
+        self._done.wait()
+        if self._error is not None:
+            raise self._error
+        return self._value
 
 
 class _HashedTuple(tuple):
@@ -62,11 +83,20 @@ def _make_key(args, kwargs, typed, kwd_mark=(_HashedTuple,), fast_types=(int, st
 
 
 class LoadingCache(object):
-    __slots__ = ["_func", "_store", "_ttl", "_max_size", "_typed", "_lru", "_lock"]
+    """
+    Thread-safe cache which loads missing or expired values with func. Values are loaded outside the
+    lock, so a slow load only blocks the callers asking for the same key, which share its outcome.
+    Failed loads are not cached.
+    """
+    __slots__ = ["_func", "_store", "_pending", "_generation", "_ttl", "_max_size", "_typed", "_lru", "_lock"]
 
     def __init__(self, func, ttl_seconds=60 * 60, max_size=128, typed=False, lru=False):
+        if max_size < 1:
+            raise ValueError("max_size must be at least 1")
         self._func = func
         self._store = {}
+        self._pending = {}
+        self._generation = 0
         self._ttl = ttl_seconds
         self._max_size = max_size
         self._typed = typed
@@ -77,23 +107,45 @@ class LoadingCache(object):
         key = _make_key(args, kwargs, self._typed)
         with self._lock:
             cache_entry = self._store.get(key)  # type: _CacheValue
-            if cache_entry is None:
-                # Check cache size first and clean if necessary
-                if len(self._store) >= self._max_size:
-                    min_key = min(self._store, key=lambda k: self._store[k].modified)
-                    del self._store[min_key]
-                result = self._func(*args, **kwargs)
-                self._store[key] = _CacheValue(result)
-            elif cache_entry.expired(self._ttl):
-                result = self._func(*args, **kwargs)
-                self._store[key] = _CacheValue(result)
-            else:
+            if cache_entry is not None and not cache_entry.expired(self._ttl):
                 if self._lru:
                     cache_entry.update()
-                result = cache_entry.value
+                return cache_entry.value
+            pending = self._pending.get(key)
+            loading = pending is None
+            if loading:
+                pending = self._pending[key] = _PendingLoad()
+            generation = self._generation
 
-        return result
+        if not loading:
+            return pending.get()
+
+        try:
+            value = self._func(*args, **kwargs)
+        except BaseException as e:
+            self._finish_load(key, pending, generation, error=e)
+            raise
+        self._finish_load(key, pending, generation, value=value)
+        return value
+
+    def _finish_load(self, key, pending, generation, value=None, error=None):
+        with self._lock:
+            if self._pending.get(key) is pending:
+                del self._pending[key]
+            # A value loaded before a clear() may be stale, so it is returned but not stored
+            if error is None and generation == self._generation:
+                self._put(key, value)
+        pending.set(value, error)
+
+    def _put(self, key, value):
+        if key not in self._store and len(self._store) >= self._max_size:
+            min_key = min(self._store, key=lambda k: self._store[k].modified)
+            del self._store[min_key]
+        self._store[key] = _CacheValue(value)
 
     def clear(self):
         with self._lock:
             self._store.clear()
+            # Loads in progress may be stale: callers from now on start new ones
+            self._pending.clear()
+            self._generation += 1

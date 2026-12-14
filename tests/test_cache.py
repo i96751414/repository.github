@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 import lib.cache
@@ -92,3 +94,85 @@ def test_clear(clock):
     cache.clear()
     cache.get("a")
     assert len(loader.calls) == 2
+
+
+def run_in_thread(func, *args):
+    results = []
+    thread = threading.Thread(target=lambda: results.append(func(*args)))
+    thread.start()
+    return thread, results
+
+
+def test_slow_load_does_not_block_other_keys():
+    fast_loaded = threading.Event()
+    cache = LoadingCache(lambda key: fast_loaded.wait(5) if key == "slow" else key)
+
+    thread, results = run_in_thread(cache.get, "slow")
+    assert cache.get("fast") == "fast"
+    fast_loaded.set()
+    thread.join(5)
+    assert results == [True]  # False if the wait timed out
+
+
+def test_concurrent_gets_share_one_load():
+    started, release = threading.Event(), threading.Event()
+    calls = []
+
+    def load(key):
+        calls.append(key)
+        started.set()
+        release.wait(5)
+        return key
+
+    cache = LoadingCache(load)
+    threads = [run_in_thread(cache.get, "a") for _ in range(3)]
+    started.wait(5)
+    release.set()
+    for thread, results in threads:
+        thread.join(5)
+        assert results == ["a"]
+    assert calls == ["a"]
+
+
+def test_failed_loads_are_not_cached():
+    outcomes = [RuntimeError("boom"), "value"]
+
+    def load(key):
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    cache = LoadingCache(load)
+    with pytest.raises(RuntimeError):
+        cache.get("a")
+    assert cache.get("a") == "value"
+
+
+def test_clear_during_load_starts_a_new_load():
+    started, release = [threading.Event(), threading.Event()], threading.Event()
+    calls = []
+
+    def load(key):
+        calls.append(key)
+        call = len(calls)
+        started[call - 1].set()
+        release.wait(5)
+        return call
+
+    cache = LoadingCache(load)
+    before, before_results = run_in_thread(cache.get, "a")
+    started[0].wait(5)
+    cache.clear()
+    after, after_results = run_in_thread(cache.get, "a")
+    started[1].wait(5)
+    release.set()
+    before.join(5)
+    after.join(5)
+    assert (before_results, after_results) == ([1], [2])
+    assert cache.get("a") == 2  # the value loaded before clear() was not stored
+
+
+def test_max_size_must_be_positive():
+    with pytest.raises(ValueError):
+        LoadingCache(Loader(), max_size=0)
