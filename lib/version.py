@@ -106,5 +106,16 @@ def try_parse_version(version, default=None):
         return default
 
 
+def version_sort_key(value):
+    """
+    Sort key for version-like strings: versions are ordered as such and come after anything that
+    is not a version, which is ordered naturally (e.g. "stable-9" < "stable-10")
+    """
+    try:
+        return 1, Version(value)
+    except ValueError:
+        return 0, _nat_tuple(value)
+
+
 def _nat_tuple(value, converter=lambda a: a):
     return tuple(converter(c) if i % 2 == 0 else int(c) for i, c in enumerate(_digits_re.split(value)))

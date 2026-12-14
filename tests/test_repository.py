@@ -10,7 +10,7 @@ import lib.repository
 from lib.github import GitHubApiError
 from lib.platform.definitions import Platform
 from lib.repository import (
-    AddonNotFound, InvalidSchemaError, ReleaseAssetNotFound, Repository, TagMatchPredicate)
+    AddonNotFound, InvalidSchemaError, ReleaseAssetNotFound, Repository, TagMatchPredicate, TagParser)
 
 LINUX_X64 = Platform("linux", "6.0", "x64")
 
@@ -65,7 +65,8 @@ class FakeGitHub(object):
                 return SimpleNamespace(tag_name=self.state.latest_release)
 
             def get_refs_tags(self):
-                return [SimpleNamespace(ref="refs/tags/" + tag) for tag in self.state.tags]
+                # Like GitHub, list tags sorted by name
+                return [SimpleNamespace(ref="refs/tags/" + tag) for tag in sorted(self.state.tags)]
 
             def get_repository_info(self):
                 if self.state.default_branch is None:
@@ -201,20 +202,25 @@ def test_ref_prefers_latest_release(github, make_repository):
     assert contents_ref(github) == "v2"
 
 
-def test_ref_falls_back_to_last_tag(github, make_repository):
-    github.repo("user", "a").tags = ["v1", "v2"]
+def test_ref_falls_back_to_highest_tag(github, make_repository):
+    github.repo("user", "a").tags = ["v1.9.0", "v1.10.0", "v1.10.1-beta", "latest"]
     repository = make_repository([{"id": "a", "username": "user"}])
     repository.get_asset("a", "addon.xml")
-    assert contents_ref(github) == "v2"
+    assert contents_ref(github) == "v1.10.1-beta"
 
 
-def test_ref_with_tag_pattern_prefers_matching_tag(github, make_repository):
+@pytest.mark.parametrize("tag_pattern, tags, expected", [
+    ("^stable-", ["stable-9", "stable-10", "nightly"], "stable-10"),
+    (r"^stable-(.+)$", ["stable-1.9", "stable-1.10", "v2.0"], "stable-1.10"),
+    (r"^(?P<channel>\w+)-(?P<version>.+)$", ["beta-1.10", "stable-1.9"], "beta-1.10"),
+])
+def test_ref_with_tag_pattern_prefers_highest_matching_tag(github, make_repository, tag_pattern, tags, expected):
     state = github.repo("user", "a")
     state.latest_release = "nightly"
-    state.tags = ["stable-1", "stable-2", "nightly"]
-    repository = make_repository([{"id": "a", "username": "user", "tag_pattern": "^stable-"}])
+    state.tags = tags
+    repository = make_repository([{"id": "a", "username": "user", "tag_pattern": tag_pattern}])
     repository.get_asset("a", "addon.xml")
-    assert contents_ref(github) == "stable-2"
+    assert contents_ref(github) == expected
 
 
 def test_ref_falls_back_to_default_branch(github, make_repository):
@@ -393,3 +399,15 @@ def test_addons_xml_is_cached_until_cleared(github, make_repository):
 def test_tag_match_predicate(version, tag_pattern, tag, expected):
     pattern = re.compile(tag_pattern) if tag_pattern else None
     assert bool(TagMatchPredicate(version, tag_pattern=pattern)(tag)) is expected
+
+
+@pytest.mark.parametrize("tag_pattern, tag, expected", [
+    (None, "v1.0", "v1.0"),
+    (r"^v", "v1.0", "v1.0"),
+    (r"^v", "release-1.0", None),
+    (r"^release-(.+)$", "release-1.0", "1.0"),
+    (r"^(?P<channel>\w+)-(?P<version>.+)$", "stable-1.0", "1.0"),
+])
+def test_tag_parser(tag_pattern, tag, expected):
+    pattern = re.compile(tag_pattern) if tag_pattern else None
+    assert TagParser(pattern).get_version(tag) == expected

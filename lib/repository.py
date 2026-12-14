@@ -9,7 +9,7 @@ from xml.etree import ElementTree  # nosec
 from lib.cache import LoadingCache
 from lib.github import GitHubRepositoryApi, GitHubApiError
 from lib.utils import string_types, is_http_like, request, remove_prefix
-from lib.version import try_parse_version
+from lib.version import try_parse_version, version_sort_key
 
 Addon = namedtuple("Addon", (
     "id", "username", "branch", "assets", "asset_prefix", "repository", "tag_pattern", "token", "platforms"))
@@ -85,21 +85,37 @@ def validate_schema(data):
         validate_entry_schema(entry)
 
 
+class TagParser(object):
+    """
+    Extracts the version part of tags: their "version" group (or first group) in tag_pattern, or
+    the whole tag if the pattern has no groups. Without a tag_pattern (None), every tag matches
+    and is its own version.
+    """
+
+    def __init__(self, tag_pattern):
+        self._tag_pattern = tag_pattern
+        self._tag_group = tag_pattern.groupindex.get("version", 1) if tag_pattern and tag_pattern.groups else None
+
+    def get_version(self, tag):
+        """Returns the version part of tag, or None when it does not match tag_pattern"""
+        if self._tag_pattern is None:
+            return tag
+        match = self._tag_pattern.match(tag)
+        if not match:
+            return None
+        return tag if self._tag_group is None else match.group(self._tag_group)
+
+
 class TagMatchPredicate(object):
     def __init__(self, version, tag_pattern=None):
         self._version = version
-        self._tag_pattern = tag_pattern
-        self._tag_group = tag_pattern.groupindex.get("version", 1) if tag_pattern and tag_pattern.groups else None
+        self._tag_parser = TagParser(tag_pattern)
         self._parsed_version = try_parse_version(version)
 
-    def __call__(self, value):
-        if self._tag_pattern:
-            match = self._tag_pattern.match(value)
-            if not match:
-                return False
-            elif self._tag_group:
-                value = match.group(self._tag_group)
-
+    def __call__(self, tag):
+        value = self._tag_parser.get_version(tag)
+        if value is None:
+            return False
         return value == self._version or (
                 self._parsed_version and self._parsed_version == try_parse_version(value))
 
@@ -126,7 +142,7 @@ class Repository(object):
 
         self._addons_xml_cache = LoadingCache(self._get_addons_xml, cache_ttl)
         self._fallback_ref_cache = LoadingCache(self._get_fallback_ref, cache_ttl)
-        self._refs_tags_cache = LoadingCache(self._get_refs_tags, cache_ttl)
+        self._tags_cache = LoadingCache(self._get_tags, cache_ttl)
         self.update()
 
     def update(self):
@@ -178,7 +194,7 @@ class Repository(object):
         logging.debug("Clearing repository cache")
         self._addons_xml_cache.clear()
         self._fallback_ref_cache.clear()
-        self._refs_tags_cache.clear()
+        self._tags_cache.clear()
 
     def _get_addon_xml(self, addon):
         # A broken entry must not take the whole addons.xml down with it
@@ -262,23 +278,29 @@ class Repository(object):
 
     def _get_fallback_ref(self, repo, tag_pattern=None):
         if tag_pattern is None:
-            ref = self._get_latest_release_tag(repo) or self._get_matching_tag(repo, lambda _: True)
+            ref = self._get_latest_release_tag(repo) or self._get_highest_tag(repo)
         else:
-            ref = self._get_matching_tag(repo, tag_pattern.match) or self._get_latest_release_tag(repo)
+            ref = self._get_highest_tag(repo, tag_pattern) or self._get_latest_release_tag(repo)
         return ref or self._get_repository_default_branch(repo) or self._default_branch
 
-    def _get_matching_tag(self, repo, predicate, default=None):
-        return next((tag_name for tag_name in (
-            remove_prefix(tag.ref, "refs/tags/") for tag in reversed(self._refs_tags_cache.get(repo))
-        ) if predicate(tag_name)), default)
+    def _get_highest_tag(self, repo, tag_pattern=None):
+        # GitHub lists tags by name (v1.10 before v1.9), so compare their versions instead
+        tag_parser = TagParser(tag_pattern)
+        sort_keys = OrderedDict()
+        for tag in self._tags_cache.get(repo):
+            version = tag_parser.get_version(tag)
+            if version is not None:
+                sort_keys[tag] = version_sort_key(version)
+        return max(sort_keys, key=sort_keys.get) if sort_keys else None
 
     def _get_version_tag(self, repo, version, tag_pattern=None, default=None):
-        return self._get_matching_tag(repo, TagMatchPredicate(version, tag_pattern=tag_pattern), default=default)
+        predicate = TagMatchPredicate(version, tag_pattern=tag_pattern)
+        return next((tag for tag in self._tags_cache.get(repo) if predicate(tag)), default)
 
     @staticmethod
-    def _get_refs_tags(repo):
+    def _get_tags(repo):
         try:
-            return repo.get_refs_tags()
+            return [remove_prefix(ref.ref, "refs/tags/") for ref in repo.get_refs_tags()]
         except GitHubApiError:
             return []
 

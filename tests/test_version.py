@@ -1,6 +1,6 @@
 import pytest
 
-from lib.version import DebianVersion, Version, try_parse_version
+from lib.version import DebianVersion, Version, try_parse_version, version_sort_key
 
 
 @pytest.mark.parametrize("lower, higher", [
@@ -44,3 +44,9 @@ def test_invalid_version(value):
 def test_debian_version_ordering(lower, higher):
     assert DebianVersion(lower) < DebianVersion(higher)
     assert not DebianVersion(higher) < DebianVersion(lower)
+
+
+def test_version_sort_key():
+    values = ["v1.10.0", "stable-10", "v1.0.0", "v1.9.0", "stable-9", "v1.0.0-beta", "latest"]
+    assert sorted(values, key=version_sort_key) == [
+        "latest", "stable-9", "stable-10", "v1.0.0-beta", "v1.0.0", "v1.9.0", "v1.10.0"]
