@@ -33,6 +33,7 @@
 - Resolve add-on versions in parallel and stop slow requests from blocking unrelated ones
 - Keep Kodi's add-on list when GitHub fails temporarily instead of hiding the failed add-ons
 - Cache release metadata to reduce GitHub API calls for release assets
+- Notify when the repository server can't start on the configured port
         </news>
         <assets>
             <icon>icon.png</icon>

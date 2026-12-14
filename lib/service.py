@@ -1,5 +1,6 @@
 import logging
 import os
+import socket
 import threading
 from xml.etree import ElementTree  # nosec
 
@@ -56,32 +57,29 @@ class ServiceMonitor(xbmc.Monitor):
             self._port = port
 
 
-class HTTPServerRunner(threading.Thread):
+class HTTPServerRunner(object):
+    """Serves HTTP requests in a background thread while used as a context manager"""
+
     def __init__(self, port):
-        self._port = port
-        self._server = None
-        super(HTTPServerRunner, self).__init__()
+        # Bound here rather than in the thread, so binding errors reach the caller
+        self._server = threaded_http_server("127.0.0.1", port)
+        self._thread = threading.Thread(target=self._server.serve_forever)
 
-    def run(self):
-        self._server = server = threaded_http_server("127.0.0.1", self._port)
-        logging.debug("Server started at port %d", self._port)
-        server.serve_forever()
-        logging.debug("Closing server")
-        server.server_close()
-        logging.debug("Server terminated")
-
-    def stop(self):
-        if self._server is not None:
-            self._server.shutdown()
-            self._server = None
+    @property
+    def port(self):
+        return self._server.server_address[1]
 
     def __enter__(self):
-        self.start()
+        self._thread.start()
+        logging.debug("Server started at port %d", self.port)
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self.stop()
-        self.join()
+        logging.debug("Closing server")
+        self._server.shutdown()
+        self._thread.join()
+        self._server.server_close()
+        logging.debug("Server terminated")
         return False
 
 
@@ -90,5 +88,15 @@ def run():
     if not validate_repository_port(port):
         notification(translate(30020))
         update_repository_port(port)
-    with HTTPServerRunner(port):
-        ServiceMonitor(port).waitForAbort()
+
+    monitor = ServiceMonitor(port)
+    try:
+        server = HTTPServerRunner(port)
+    except socket.error as e:
+        logging.error("Unable to start the server at port %d: %s", port, e)
+        notification(translate(30022).format(port))
+        # Keep monitoring the settings, so changing the port still updates addon.xml
+        monitor.waitForAbort()
+    else:
+        with server:
+            monitor.waitForAbort()

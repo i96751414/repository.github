@@ -75,3 +75,7 @@ msgstr "Detetadas incompatibilidades no porto do repositório. A corrigir - por 
 msgctxt "#30021"
 msgid "Please restart Kodi so the updated port takes effect."
 msgstr "Por favor reinicie o Kodi para que o porto atualizado surta efeito"
+
+msgctxt "#30022"
+msgid "Unable to start the repository server on port {}. Please choose another port and restart Kodi."
+msgstr "Não foi possível iniciar o servidor do repositório na porta {}. Por favor, escolha outra porta e reinicie o Kodi."
