@@ -3,12 +3,13 @@ import logging
 import re
 from collections import namedtuple, OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from functools import wraps
 from hashlib import md5
 from xml.etree import ElementTree  # nosec
 
 from lib.cache import LoadingCache
 from lib.github import GitHubRepositoryApi, GitHubApiError
-from lib.utils import string_types, is_http_like, request, remove_prefix
+from lib.utils import HTTPResponseError, string_types, is_http_like, request, remove_prefix
 from lib.version import try_parse_version, version_sort_key
 
 Addon = namedtuple("Addon", (
@@ -95,6 +96,25 @@ def validate_schema(data):
         raise InvalidSchemaError("Expecting list/tuple for data")
     for entry in data:
         validate_entry_schema(entry)
+
+
+def on_not_found(default_factory=lambda: None):
+    """
+    Makes the decorated function return default_factory() when the resource does not exist (HTTP 404).
+    Other errors (rate limiting, server errors...) are raised, so the caches don't keep them.
+    """
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            try:
+                return func(*args, **kwargs)
+            except (GitHubApiError, HTTPResponseError) as e:
+                if e.status_code != 404:
+                    raise
+                logging.debug("%s: not found: %s", func.__name__, e)
+                return default_factory()
+        return wrapper
+    return decorator
 
 
 class TagParser(object):
@@ -216,14 +236,16 @@ class Repository(object):
         self._fallback_ref_cache.clear()
         self._tags_cache.clear()
 
+    @on_not_found()
     def _get_addon_xml(self, addon):
-        # A broken entry must not take the whole addons.xml down with it
+        # Broken entries are left out of addons.xml. Other errors (rate limiting, network...) fail the
+        # whole addons.xml instead, so Kodi keeps its current add-on list and retries later.
         try:
             with self._get_asset(addon, "addon.xml") as r:
                 r.raise_for_status()
                 return ElementTree.fromstring(r.content)
-        except Exception as e:
-            logging.error("Failed getting '%s' addon XML: %s", addon.id, e, exc_info=True)
+        except (NotFoundException, ElementTree.ParseError, InvalidSchemaError) as e:
+            logging.error("Skipping addon %s: %s", addon.id, e)
             return None
 
     def _get_addons_xml(self):
@@ -323,25 +345,19 @@ class Repository(object):
         return next((tag for tag in self._tags_cache.get(repo) if predicate(tag)), default)
 
     @staticmethod
+    @on_not_found(list)
     def _get_tags(repo):
-        try:
-            return [remove_prefix(ref.ref, "refs/tags/") for ref in repo.get_refs_tags()]
-        except GitHubApiError:
-            return []
+        return [remove_prefix(ref.ref, "refs/tags/") for ref in repo.get_refs_tags()]
 
     @staticmethod
+    @on_not_found()
     def _get_latest_release_tag(repo):
-        try:
-            return repo.get_latest_release().tag_name
-        except GitHubApiError:
-            return None
+        return repo.get_latest_release().tag_name
 
     @staticmethod
+    @on_not_found()
     def _get_repository_default_branch(repo):
-        try:
-            return repo.get_repository_info().default_branch
-        except GitHubApiError:
-            return None
+        return repo.get_repository_info().default_branch
 
     @staticmethod
     def _format(value, **formats):

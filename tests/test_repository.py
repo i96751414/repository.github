@@ -8,6 +8,7 @@ import pytest
 
 import lib.repository
 from lib.github import GitHubApiError
+from lib.utils import HTTPResponseError
 from lib.platform.definitions import Platform
 from lib.repository import (
     AddonNotFound, AssetNotFound, InvalidSchemaError, ReleaseAssetNotFound, Repository, TagMatchPredicate, TagParser)
@@ -22,7 +23,7 @@ class FakeResponse(object):
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise RuntimeError("HTTP {}".format(self.status_code))
+            raise HTTPResponseError("HTTP {}".format(self.status_code), self)
 
     def __enter__(self):
         return self
@@ -32,7 +33,10 @@ class FakeResponse(object):
 
 
 class FakeGitHubRepo(object):
-    """State of one fake GitHub repository; ``None`` for a field makes the matching API call fail."""
+    """
+    State of one fake GitHub repository. ``None`` for a field makes the matching API call fail with
+    HTTP 404, and an exception makes it raise that exception.
+    """
 
     def __init__(self):
         self.latest_release = None
@@ -61,7 +65,9 @@ class FakeGitHub(object):
 
             def get_latest_release(self):
                 if self.state.latest_release is None:
-                    raise GitHubApiError("no release")
+                    raise GitHubApiError("no release", 404)
+                if isinstance(self.state.latest_release, Exception):
+                    raise self.state.latest_release
                 return SimpleNamespace(tag_name=self.state.latest_release)
 
             def get_refs_tags(self):
@@ -70,7 +76,7 @@ class FakeGitHub(object):
 
             def get_repository_info(self):
                 if self.state.default_branch is None:
-                    raise GitHubApiError("no info")
+                    raise GitHubApiError("no info", 404)
                 return SimpleNamespace(default_branch=self.state.default_branch)
 
             def get_release_by_tag(self, tag):
@@ -243,6 +249,18 @@ def test_ref_falls_back_to_repository_default(github, make_repository):
     assert contents_ref(github) == "trunk"
 
 
+def test_ref_lookup_errors_are_not_cached(github, make_repository):
+    state = github.repo("user", "a")
+    state.latest_release = GitHubApiError("rate limited", 403)
+    repository = make_repository([{"id": "a", "username": "user"}])
+    with pytest.raises(GitHubApiError):
+        repository.get_asset("a", "addon.xml")
+
+    state.latest_release = "v2"
+    repository.get_asset("a", "addon.xml")
+    assert contents_ref(github) == "v2"
+
+
 # Asset resolution
 
 
@@ -380,7 +398,7 @@ def test_addons_xml_keeps_entry_order_when_fetched_concurrently(github, make_rep
 
 def test_addons_xml_skips_addons_that_fail_to_load(github, make_repository):
     github.repo("user", "a").contents["addon.xml"] = addon_xml("a")
-    github.repo("user", "api-error").contents["addon.xml"] = GitHubApiError("HTTP 404")
+    github.repo("user", "api-error").contents["addon.xml"] = GitHubApiError("HTTP 404", 404)
     github.repo("user", "b").contents["addon.xml"] = addon_xml("b")
     repository = make_repository([
         {"id": "a", "username": "user", "branch": "main"},
@@ -388,6 +406,21 @@ def test_addons_xml_skips_addons_that_fail_to_load(github, make_repository):
         {"id": "http-error", "username": "user", "branch": "main"},  # no addon.xml: HTTP 404 response
         {"id": "b", "username": "user", "branch": "main"},
     ])
+    assert ids_in(repository.get_addons_xml()) == ["a", "b"]
+
+
+def test_addons_xml_fails_on_temporary_errors(github, make_repository):
+    # A partial addons.xml would make Kodi drop the missing add-ons until its next update
+    github.repo("user", "a").contents["addon.xml"] = addon_xml("a")
+    github.repo("user", "b").contents["addon.xml"] = GitHubApiError("HTTP 500", 500)
+    repository = make_repository([
+        {"id": "a", "username": "user", "branch": "main"},
+        {"id": "b", "username": "user", "branch": "main"},
+    ])
+    with pytest.raises(GitHubApiError):
+        repository.get_addons_xml()
+
+    github.repo("user", "b").contents["addon.xml"] = addon_xml("b")
     assert ids_in(repository.get_addons_xml()) == ["a", "b"]
 
 

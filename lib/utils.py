@@ -70,6 +70,10 @@ class HTTPResponseError(Exception):
         super(HTTPResponseError, self).__init__(message)
         self.response = response
 
+    @property
+    def status_code(self):
+        return self.response.status_code
+
 
 class Response(object):
     def __init__(self, response):
