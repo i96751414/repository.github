@@ -376,6 +376,13 @@ def test_other_github_errors_propagate(github, make_repository):
         repository.get_asset("a", "icon.png")
 
 
+@pytest.mark.parametrize("asset", ["release_asset://{id}-{version}.zip", "release_asset://v{version}/"])
+def test_invalid_release_asset(github, make_repository, asset):
+    repository = make_repository([{"id": "a", "username": "user", "branch": "main", "assets": {"zip": asset}}])
+    with pytest.raises(InvalidSchemaError, match="Expected release_asset://<tag>/<asset>"):
+        repository.get_asset("a", "a-1.0.zip")
+
+
 def test_invalid_format_keyword(github, make_repository):
     repository = make_repository([{
         "id": "a", "username": "user", "branch": "main", "assets": {"icon.png": "{unknown}/icon.png"}}])

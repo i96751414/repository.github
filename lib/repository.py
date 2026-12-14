@@ -310,7 +310,10 @@ class Repository(object):
             asset_path = self._format(addon.asset_prefix, **formats) + asset
 
         if asset_path.startswith(self.RELEASE_ASSET_PREFIX):
-            release_tag, asset_name = asset_path[len(self.RELEASE_ASSET_PREFIX):].rsplit("/", 1)
+            release_tag, _, asset_name = asset_path[len(self.RELEASE_ASSET_PREFIX):].rpartition("/")
+            if not release_tag or not asset_name:
+                raise InvalidSchemaError("Expected {}<tag>/<asset>, got: {}".format(
+                    self.RELEASE_ASSET_PREFIX, asset_path))
             asset_id = self._release_assets_cache.get(repo, release_tag).get(asset_name)
             if asset_id is None:
                 raise ReleaseAssetNotFound("Unable to find release asset: {}".format(asset_path))
