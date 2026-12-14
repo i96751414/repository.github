@@ -41,6 +41,14 @@ def validate_string(key, value):
         raise InvalidSchemaError("Expected str for '{}'".format(key))
 
 
+def validate_regex(key, value):
+    validate_string(key, value)
+    try:
+        re.compile(value)
+    except re.error as e:
+        raise InvalidSchemaError("Invalid regular expression for '{}': {}".format(key, e))
+
+
 def validate_string_map(key, value):
     if not (isinstance(value, dict)
             and all(isinstance(k, string_types) and isinstance(v, string_types) for k, v in value.items())):
@@ -59,7 +67,7 @@ _entry_schema = EntrySchema(required=("id", "username"), validators=dict(
     assets=validate_string_map,
     asset_prefix=validate_string,
     repository=validate_string,
-    tag_pattern=validate_string,
+    tag_pattern=validate_regex,
     token=validate_string,
     platforms=validate_string_list,
 ))

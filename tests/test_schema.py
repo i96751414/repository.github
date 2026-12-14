@@ -44,6 +44,8 @@ def test_full_entry_is_valid():
     ([{"id": "a", "username": "b", "assets": {"zip": 1}}], "Expected dict[str, str] for 'assets'"),
     ([{"id": "a", "username": "b", "assets": ["zip"]}], "Expected dict[str, str] for 'assets'"),
     ([{"id": "a", "username": "b", "platforms": "linux-x64"}], "Expected list[str] for 'platforms'"),
+    ([{"id": "a", "username": "b", "tag_pattern": 1}], "Expected str for 'tag_pattern'"),
+    ([{"id": "a", "username": "b", "tag_pattern": "v("}], "Invalid regular expression for 'tag_pattern'"),
 ])
 def test_invalid_entries(data, message):
     with pytest.raises(InvalidSchemaError, match=message.replace("[", r"\[").replace("]", r"\]")):

@@ -27,6 +27,7 @@
 - Apply deleted and cleared entries without restarting Kodi
 - Time out stalled requests instead of hanging the repository
 - Pick the tag with the highest version instead of the last one by name
+- Reject entries with an invalid tag_pattern when importing them
         </news>
         <assets>
             <icon>icon.png</icon>

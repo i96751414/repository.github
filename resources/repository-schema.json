@@ -43,6 +43,7 @@
       },
       "tag_pattern": {
         "type": "string",
+        "format": "regex",
         "title": "Tag RegEx pattern",
         "description": "The pattern for matching eligible tags. If not set, all tags are considered."
       },
