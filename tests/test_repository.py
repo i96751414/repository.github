@@ -10,7 +10,7 @@ import lib.repository
 from lib.github import GitHubApiError
 from lib.platform.definitions import Platform
 from lib.repository import (
-    AddonNotFound, InvalidSchemaError, ReleaseAssetNotFound, Repository, TagMatchPredicate, TagParser)
+    AddonNotFound, AssetNotFound, InvalidSchemaError, ReleaseAssetNotFound, Repository, TagMatchPredicate, TagParser)
 
 LINUX_X64 = Platform("linux", "6.0", "x64")
 
@@ -317,6 +317,20 @@ def test_missing_release_asset(github, make_repository):
         "assets": {"zip": "release_asset://v{version}/{id}-{version}.zip"}}])
     with pytest.raises(ReleaseAssetNotFound):
         repository.get_asset("a", "a-1.0.zip")
+
+
+def test_github_not_found_is_asset_not_found(github, make_repository):
+    github.repo("user", "a").contents["icon.png"] = GitHubApiError("HTTP 404", 404)
+    repository = make_repository([{"id": "a", "username": "user", "branch": "main"}])
+    with pytest.raises(AssetNotFound):
+        repository.get_asset("a", "icon.png")
+
+
+def test_other_github_errors_propagate(github, make_repository):
+    github.repo("user", "a").contents["icon.png"] = GitHubApiError("HTTP 403", 403)
+    repository = make_repository([{"id": "a", "username": "user", "branch": "main"}])
+    with pytest.raises(GitHubApiError):
+        repository.get_asset("a", "icon.png")
 
 
 def test_invalid_format_keyword(github, make_repository):

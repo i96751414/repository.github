@@ -7,7 +7,9 @@ class _Dict(dict):
 
 
 class GitHubApiError(Exception):
-    pass
+    def __init__(self, message, status_code=None):
+        super(GitHubApiError, self).__init__(message)
+        self.status_code = status_code
 
 
 class GitHubRepositoryApi(object):
@@ -63,7 +65,8 @@ class GitHubRepositoryApi(object):
             try:
                 response.close()
             finally:
-                raise GitHubApiError("Call to {} failed with HTTP {}".format(full_url, response.status_code))
+                raise GitHubApiError(
+                    "Call to {} failed with HTTP {}".format(full_url, response.status_code), response.status_code)
         return response
 
     def _headers(self, headers):

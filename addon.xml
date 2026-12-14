@@ -29,6 +29,7 @@
 - Pick the tag with the highest version instead of the last one by name
 - Reject entries with an invalid tag_pattern when importing them
 - Keep serving the other entries when an entries file fails to load
+- Answer 404 instead of 500 for files missing from GitHub
         </news>
         <assets>
             <icon>icon.png</icon>

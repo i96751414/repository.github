@@ -32,6 +32,10 @@ class AddonNotFound(NotFoundException):
     pass
 
 
+class AssetNotFound(NotFoundException):
+    pass
+
+
 class ReleaseAssetNotFound(NotFoundException):
     pass
 
@@ -250,7 +254,12 @@ class Repository(object):
         addon = self._addons.get(addon_id)
         if addon is None:
             raise AddonNotFound("No such addon: {}".format(addon_id))
-        return self._get_asset(addon, asset)
+        try:
+            return self._get_asset(addon, asset)
+        except GitHubApiError as e:
+            if e.status_code == 404:
+                raise AssetNotFound("Asset {} not found for addon {}: {}".format(asset, addon_id, e))
+            raise
 
     def _get_asset(self, addon, asset):
         logging.debug("Getting asset for addon %s: %s", addon.id, asset)
