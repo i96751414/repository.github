@@ -164,13 +164,20 @@ def test_update_reloads_entries(github, make_repository):
     repository.get_asset("b", "addon.xml")
 
 
-def test_failed_update_keeps_previous_entries(github, make_repository):
-    repository = make_repository([{"id": "a", "username": "user"}])
-    make_repository.path.write_text(json.dumps([{"id": "b"}]))
+@pytest.mark.parametrize("content", [
+    "not json",
+    json.dumps([{"id": "b"}]),
+    json.dumps([{"id": "b", "username": "user", "tag_pattern": "v("}]),
+])
+def test_update_skips_files_that_fail_to_load(github, tmp_path, content):
+    good, bad = tmp_path / "good.json", tmp_path / "bad.json"
+    good.write_text(json.dumps([{"id": "a", "username": "user"}]))
+    bad.write_text(content)
+    repository = Repository(files=(str(bad), str(good), str(tmp_path / "missing.json")), platform=LINUX_X64)
 
-    with pytest.raises(InvalidSchemaError):
-        repository.update()
     repository.get_asset("a", "addon.xml")
+    with pytest.raises(AddonNotFound):
+        repository.get_asset("b", "addon.xml")
 
 
 def test_unknown_addon(github, make_repository):

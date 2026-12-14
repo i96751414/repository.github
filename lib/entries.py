@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import sys
 from collections import OrderedDict
@@ -25,7 +26,11 @@ class Entries(object):
         self._path = path
         self._data = OrderedDict()
         if os.path.exists(self._path):
-            self.load()
+            # An unreadable file must not prevent replacing or clearing it
+            try:
+                self.load()
+            except Exception as e:
+                logging.error("Ignoring invalid entries file %s: %s", self._path, e, exc_info=True)
 
     def clear(self):
         self._data.clear()

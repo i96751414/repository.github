@@ -158,10 +158,18 @@ class Repository(object):
         addons = OrderedDict()
         for load, sources in ((self._load_url, self.urls), (self._load_file, self.files)):
             for source in sources:
-                for addon in self._parse_addons(load(source)):
+                for addon in self._load_addons(load, source):
                     addons[addon.id] = addon
         # Swapped in one go, so concurrent requests never see a partially loaded repository
         self._addons = addons
+
+    def _load_addons(self, load, source):
+        # A broken source must not take the other ones down with it
+        try:
+            return list(self._parse_addons(load(source)))
+        except Exception as e:
+            logging.error("Failed loading entries from %s: %s", source, e, exc_info=True)
+            return []
 
     @staticmethod
     def _load_file(path):
