@@ -87,6 +87,16 @@ def test_lru_refreshes_entries_on_access(clock):
     assert len(loader.calls) == 4
 
 
+def test_lru_entries_still_expire_after_ttl(clock):
+    loader = Loader()
+    cache = LoadingCache(loader, ttl_seconds=10, lru=True)
+    assert cache.get("a") == 1
+    clock.now += 6
+    assert cache.get("a") == 1
+    clock.now += 6
+    assert cache.get("a") == 2
+
+
 def test_clear(clock):
     loader = Loader()
     cache = LoadingCache(loader)

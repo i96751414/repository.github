@@ -3,25 +3,25 @@ from threading import Event, Lock
 
 
 class _CacheValue(object):
-    __slots__ = ["_value", "_modified"]
+    __slots__ = ["_value", "_loaded", "_used"]
 
     def __init__(self, value):
         self._value = value
-        self._modified = time.time()
+        self._loaded = self._used = time.time()
 
     @property
-    def modified(self):
-        return self._modified
+    def used(self):
+        return self._used
 
     @property
     def value(self):
         return self._value
 
     def expired(self, ttl):
-        return time.time() - self._modified > ttl
+        return time.time() - self._loaded > ttl
 
-    def update(self):
-        self._modified = time.time()
+    def touch(self):
+        self._used = time.time()
 
 
 class _PendingLoad(object):
@@ -109,7 +109,7 @@ class LoadingCache(object):
             cache_entry = self._store.get(key)  # type: _CacheValue
             if cache_entry is not None and not cache_entry.expired(self._ttl):
                 if self._lru:
-                    cache_entry.update()
+                    cache_entry.touch()
                 return cache_entry.value
             pending = self._pending.get(key)
             loading = pending is None
@@ -139,7 +139,7 @@ class LoadingCache(object):
 
     def _put(self, key, value):
         if key not in self._store and len(self._store) >= self._max_size:
-            min_key = min(self._store, key=lambda k: self._store[k].modified)
+            min_key = min(self._store, key=lambda k: self._store[k].used)
             del self._store[min_key]
         self._store[key] = _CacheValue(value)
 
