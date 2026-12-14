@@ -175,6 +175,7 @@ class Repository(object):
         self._addons_xml_cache = LoadingCache(self._get_addons_xml, cache_ttl)
         self._fallback_ref_cache = LoadingCache(self._get_fallback_ref, cache_ttl)
         self._tags_cache = LoadingCache(self._get_tags, cache_ttl)
+        self._release_assets_cache = LoadingCache(self._get_release_assets, cache_ttl)
         self.update()
 
     def update(self):
@@ -235,6 +236,7 @@ class Repository(object):
         self._addons_xml_cache.clear()
         self._fallback_ref_cache.clear()
         self._tags_cache.clear()
+        self._release_assets_cache.clear()
 
     @on_not_found()
     def _get_addon_xml(self, addon):
@@ -309,13 +311,10 @@ class Repository(object):
 
         if asset_path.startswith(self.RELEASE_ASSET_PREFIX):
             release_tag, asset_name = asset_path[len(self.RELEASE_ASSET_PREFIX):].rsplit("/", 1)
-            release = repo.get_release_by_tag(release_tag)
-            for release_asset in release.assets:
-                if release_asset.name == asset_name:
-                    response = repo.get_release_asset(release_asset.id)
-                    break
-            else:
+            asset_id = self._release_assets_cache.get(repo, release_tag).get(asset_name)
+            if asset_id is None:
                 raise ReleaseAssetNotFound("Unable to find release asset: {}".format(asset_path))
+            response = repo.get_release_asset(asset_id)
         elif is_http_like(asset_path):
             response = request(asset_path)
         else:
@@ -348,6 +347,11 @@ class Repository(object):
     @on_not_found(list)
     def _get_tags(repo):
         return [remove_prefix(ref.ref, "refs/tags/") for ref in repo.get_refs_tags()]
+
+    @staticmethod
+    @on_not_found(dict)
+    def _get_release_assets(repo, tag):
+        return {asset.name: asset.id for asset in repo.get_release_by_tag(tag).assets}
 
     @staticmethod
     @on_not_found()

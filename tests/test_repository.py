@@ -80,6 +80,9 @@ class FakeGitHub(object):
                 return SimpleNamespace(default_branch=self.state.default_branch)
 
             def get_release_by_tag(self, tag):
+                self.state.calls.append(("release", tag))
+                if tag not in self.state.releases:
+                    raise GitHubApiError("no release", 404)
                 assets = self.state.releases[tag]
                 return SimpleNamespace(assets=[SimpleNamespace(name=n, id=i) for n, i in assets])
 
@@ -328,6 +331,17 @@ def test_release_asset(github, make_repository):
     assert github.repo("user", "a").calls[-1] == ("release_asset", 42, None)
 
 
+def test_release_assets_are_cached(github, make_repository):
+    state = github.repo("user", "a")
+    state.releases["v1.0"] = [("a-1.0.zip", 42)]
+    repository = make_repository([{
+        "id": "a", "username": "user", "branch": "main",
+        "assets": {"zip": "release_asset://v{version}/{id}-{version}.zip"}}])
+    repository.get_asset("a", "a-1.0.zip")
+    repository.get_asset("a", "a-1.0.zip")
+    assert [call[0] for call in state.calls] == ["release", "release_asset", "release_asset"]
+
+
 def test_missing_release_asset(github, make_repository):
     github.repo("user", "a").releases["v1.0"] = [("other.zip", 1)]
     repository = make_repository([{
@@ -335,6 +349,17 @@ def test_missing_release_asset(github, make_repository):
         "assets": {"zip": "release_asset://v{version}/{id}-{version}.zip"}}])
     with pytest.raises(ReleaseAssetNotFound):
         repository.get_asset("a", "a-1.0.zip")
+
+
+def test_missing_release_is_cached(github, make_repository):
+    state = github.repo("user", "a")
+    repository = make_repository([{
+        "id": "a", "username": "user", "branch": "main",
+        "assets": {"zip": "release_asset://v{version}/{id}-{version}.zip"}}])
+    for _ in range(2):
+        with pytest.raises(ReleaseAssetNotFound):
+            repository.get_asset("a", "a-1.0.zip")
+    assert state.calls == [("release", "v1.0")]
 
 
 def test_github_not_found_is_asset_not_found(github, make_repository):
