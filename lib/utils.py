@@ -16,6 +16,9 @@ except ImportError:
 
 PY3 = sys.version_info.major >= 3
 
+# Seconds to wait for a connection or for each read, so a stalled request can't block a thread forever
+DEFAULT_TIMEOUT = 30
+
 if PY3:
     string_types = str
 
@@ -47,13 +50,13 @@ def is_http_like(s):
         return False
 
 
-def request(url, params=None, data=None, headers=None, **kwargs):
+def request(url, params=None, data=None, headers=None, timeout=DEFAULT_TIMEOUT):
     if params:
         url += "?" + urlencode(params)
     request_params = Request(url, data=data, headers=headers if headers else {})
     logging.debug("Doing a HTTP %s request to %s", request_params.get_method(), url)
     try:
-        response = urlopen(request_params, **kwargs)
+        response = urlopen(request_params, timeout=timeout)
     except HTTPError as e:
         response = e
     logging.debug(

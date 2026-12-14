@@ -25,6 +25,7 @@
 - Fix release assets on Python 2
 - Fix deleting entries
 - Apply deleted and cleared entries without restarting Kodi
+- Time out stalled requests instead of hanging the repository
         </news>
         <assets>
             <icon>icon.png</icon>
