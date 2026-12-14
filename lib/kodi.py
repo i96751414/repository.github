@@ -34,21 +34,25 @@ def get_repository_port():
 
 
 class KodiLogHandler(logging.Handler):
-    levels = {
-        logging.CRITICAL: xbmc.LOGFATAL,
-        logging.ERROR: xbmc.LOGERROR,
-        logging.WARNING: xbmc.LOGWARNING,
-        logging.INFO: xbmc.LOGINFO,
-        logging.DEBUG: xbmc.LOGDEBUG,
-        logging.NOTSET: xbmc.LOGNONE,
-    }
+    # Highest first: a record gets the Kodi level of the first logging level it reaches
+    levels = (
+        (logging.CRITICAL, xbmc.LOGFATAL),
+        (logging.ERROR, xbmc.LOGERROR),
+        (logging.WARNING, xbmc.LOGWARNING),
+        (logging.INFO, xbmc.LOGINFO),
+        (logging.DEBUG, xbmc.LOGDEBUG),
+    )
 
     def __init__(self):
         super(KodiLogHandler, self).__init__()
         self.setFormatter(logging.Formatter("[{}] %(message)s".format(ADDON_ID)))
 
     def emit(self, record):
-        xbmc.log(self.format(record), self.levels[record.levelno])
+        try:
+            kodi_level = next((kodi for level, kodi in self.levels if record.levelno >= level), xbmc.LOGDEBUG)
+            xbmc.log(self.format(record), kodi_level)
+        except Exception:
+            self.handleError(record)
 
 
 def set_logger(name=None, level=logging.NOTSET):

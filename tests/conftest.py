@@ -51,7 +51,7 @@ def kodi_addon(fake_kodi_modules, monkeypatch, tmp_path):
     fake_kodi_modules.Monitor = FakeMonitor
 
     addon = types.SimpleNamespace(
-        getAddonInfo={"profile": str(tmp_path), "path": str(tmp_path)}.get,
+        getAddonInfo={"id": "repository.github", "profile": str(tmp_path), "path": str(tmp_path)}.get,
         getLocalizedString=str,
         getSetting=lambda key: "61234")
     xbmcaddon = types.ModuleType("xbmcaddon")
