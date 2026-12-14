@@ -1,17 +1,13 @@
 import importlib
 import os
-import re
 import sys
 from xml.etree import ElementTree  # nosec
 
 import xbmc
 import xbmcaddon
 
+from lib.utils import PY3, str_to_unicode
 from lib.version import DebianVersion
-
-PY3 = sys.version_info.major >= 3
-
-_digits_re = re.compile(r"(\d+)")
 
 
 class UndefinedModuleError(ImportError):
@@ -40,13 +36,8 @@ def register_module(name, module=None, py2_module=None, py3_module=None, version
 
 def import_module(module, version=None):
     addon = xbmcaddon.Addon(module)
-    addon_path = addon.getAddonInfo("path")
-    addon_version = addon.getAddonInfo("version")
-    if not PY3:
-        # noinspection PyUnresolvedReferences
-        addon_path = addon_path.decode("utf-8")
-        # noinspection PyUnresolvedReferences
-        addon_version = addon_version.decode("utf-8")
+    addon_path = str_to_unicode(addon.getAddonInfo("path"))
+    addon_version = str_to_unicode(addon.getAddonInfo("version"))
     if version is not None and DebianVersion(addon_version) < DebianVersion(version):
         raise InvalidModuleVersionError("No valid version for module {}: {} < {}".format(
             module, addon_version, version))
