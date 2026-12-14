@@ -46,13 +46,21 @@ class _BaseVersion(object):
 
     def __eq__(self, other):
         if not isinstance(other, self.__class__):
-            return None
+            return NotImplemented
         return self._key == other._key
+
+    def __ne__(self, other):
+        # Not derived from __eq__ on Python 2
+        result = self.__eq__(other)
+        return result if result is NotImplemented else not result
 
     def __lt__(self, other):
         if not isinstance(other, self.__class__):
-            return None
+            return NotImplemented
         return self._key < other._key
+
+    def __hash__(self):
+        return hash(self._key)
 
 
 class Version(_BaseVersion):
@@ -92,7 +100,7 @@ class Version(_BaseVersion):
 
 class DebianVersion(_BaseVersion):
     def __init__(self, version):
-        self._key = _nat_tuple(version, lambda v: v.split("~") + [Infinity])
+        self._key = _nat_tuple(version, lambda v: tuple(v.split("~")) + (Infinity,))
 
 
 Infinity = InfinityType()

@@ -50,3 +50,16 @@ def test_version_sort_key():
     values = ["v1.10.0", "stable-10", "v1.0.0", "v1.9.0", "stable-9", "v1.0.0-beta", "latest"]
     assert sorted(values, key=version_sort_key) == [
         "latest", "stable-9", "stable-10", "v1.0.0-beta", "v1.0.0", "v1.9.0", "v1.10.0"]
+
+
+def test_versions_are_hashable():
+    assert len({Version("1.2"), Version("v1.2.0"), Version("1.3")}) == 2
+    assert len({DebianVersion("20.0~rc1"), DebianVersion("20.0~rc1"), DebianVersion("20.0")}) == 2
+
+
+@pytest.mark.parametrize("value", [Version("1.0"), DebianVersion("1.0")])
+def test_versions_do_not_equal_other_types(value):
+    assert value != "1.0"
+    assert value != None  # noqa: E711
+    with pytest.raises(TypeError):
+        value < "1.0"
