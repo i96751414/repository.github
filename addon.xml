@@ -35,9 +35,11 @@
 - Cache release metadata to reduce GitHub API calls for release assets
 - Notify when the repository server can't start on the configured port
 - Detect ARM64 on macOS, iOS and Windows instead of reporting x64
+- New icon and fanart
         </news>
         <assets>
             <icon>icon.png</icon>
+            <fanart>fanart.jpg</fanart>
         </assets>
     </extension>
 </addon>
