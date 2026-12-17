@@ -16,8 +16,8 @@
         <platform>all</platform>
         <license>See https://github.com/i96751414/repository.github/blob/master/LICENSE</license>
         <source>https://github.com/i96751414/repository.github</source>
-        <summary lang="en">GitHub virtual Add-on repository</summary>
-        <description lang="en">Customizable repository which acts as a proxy for defined GitHub users' add-ons updates.</description>
+        <summary lang="en">Virtual add-on repository, served straight from GitHub</summary>
+        <description lang="en">A virtual add-on repository with nothing to host: a small local service answers Kodi's repository requests straight from each add-on's own GitHub repository, so updates show up as soon as a release is tagged. Supports per-platform builds and private repositories, and you can add your own add-ons by importing an entries file from the settings.</description>
         <news>
 - Close the connection after each response so Kodi can stop the service
 - Fix cache eviction when the cache is full
@@ -35,7 +35,7 @@
 - Cache release metadata to reduce GitHub API calls for release assets
 - Notify when the repository server can't start on the configured port
 - Detect ARM64 on macOS, iOS and Windows instead of reporting x64
-- New icon and fanart
+- New icon, fanart and description
         </news>
         <assets>
             <icon>icon.png</icon>
