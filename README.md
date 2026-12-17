@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
-    <img alt="repository.github: a virtual Kodi add-on repository, served straight from GitHub" src=".github/assets/banner-light.png">
-  </picture>
+  <img alt="repository.github: a virtual Kodi add-on repository, served straight from GitHub" src=".github/assets/banner-dark.png">
 </p>
 
 <p align="center">
